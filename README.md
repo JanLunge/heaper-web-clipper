@@ -1,5 +1,7 @@
 # Heaper Web Clipper
 
+[![Heaper Web Clipper](artwork/og-image.png)](artwork/og-image.png)
+
 Save the current web page to Heaper as a block. Choose a heap, apply tag blocks, and add a short note before saving.
 
 It requires Heaper Desktop with the Local API enabled.
@@ -13,6 +15,12 @@ It requires Heaper Desktop with the Local API enabled.
 
 It does not read browser bookmarks, page selections, page contents, cookies, browsing history, or private-window tabs.
 more extractions will come in the future.
+
+## Preview
+
+<a href="artwork/screenshots/editor-dark.png">
+  <img src="artwork/screenshots/editor-dark.png" alt="Heaper Web Clipper bookmark editor in dark mode" width="400">
+</a>
 
 ## Develop locally
 
