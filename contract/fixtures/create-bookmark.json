@@ -1,0 +1,10 @@
+{
+  "title": "A useful page",
+  "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Read this later.\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Source: \"},{\"type\":\"text\",\"text\":\"https://example.com/article\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://example.com/article\",\"target\":\"_blank\"}}]}]}]}",
+  "format": "tiptap-json",
+  "workspace_id": "heap-personal",
+  "relations": [
+    { "to_id": "tag-reading", "type": "tag" }
+  ]
+}
+
