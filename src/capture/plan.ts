@@ -1,10 +1,11 @@
-// Pure sizing rules for a page capture. They mirror what Heaper accepts for a
-// bookmark screenshot: PNG or WebP, at most 4096 px wide, 30,000 px tall and
-// 40 megapixels, and at most 16 MiB.
+// Pure sizing rules for a page capture. They stay inside what Heaper accepts
+// for a bookmark screenshot (PNG or WebP, at most 4096 px wide, 30,000 px tall,
+// 40 megapixels and 16 MiB) and inside WebP itself, which stops at 16,383 px:
+// browsers silently cut a taller canvas when they encode it.
 
 export const MAX_CAPTURE_CSS_HEIGHT = 30_000;
 export const MAX_IMAGE_WIDTH = 4096;
-export const MAX_IMAGE_HEIGHT = 30_000;
+export const MAX_IMAGE_HEIGHT = 16_383;
 export const MAX_IMAGE_PIXELS = 40_000_000;
 export const MAX_SCREENSHOT_BYTES = 16 << 20;
 export const MAX_HTML_BYTES = 4 << 20;

@@ -69,15 +69,24 @@ describe("planScreenshot", () => {
     expect(plan.info).toEqual({ width: 2400, height: 4000, scale: 1, original_width: 2400, original_height: 4000, truncated: false });
   });
 
-  it("stops at 30,000 CSS pixels and stays inside Heaper's image limits", () => {
+  it("stops at 30,000 CSS pixels and stays inside Heaper's and WebP's image limits", () => {
     const plan = planScreenshot(1440, 90_000, 2);
     expect(plan.cssHeight).toBe(30_000);
     expect(plan.info.truncated).toBe(true);
     expect(plan.info.width).toBeLessThanOrEqual(4096);
-    expect(plan.info.height).toBeLessThanOrEqual(30_000);
+    expect(plan.info.height).toBeLessThanOrEqual(16_383);
     expect(plan.info.width * plan.info.height).toBeLessThanOrEqual(40_000_000);
     expect(plan.info.original_height).toBe(180_000);
     expect(plan.info.scale).toBeLessThanOrEqual(1);
+  });
+
+  it("scales a page taller than WebP allows instead of letting the encoder cut it", () => {
+    // tagesschau.de at 1392 CSS px wide: 20,005 px tall.
+    const plan = planScreenshot(1392, 20_005, 1);
+    expect(plan.cssHeight).toBe(20_005);
+    expect(plan.info.truncated).toBe(false);
+    expect(plan.info.height).toBe(16_383);
+    expect(plan.info.width).toBe(Math.floor(1392 * (16_383 / 20_005)));
   });
 
   it("covers the page one viewport at a time", () => {
