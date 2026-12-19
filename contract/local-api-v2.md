@@ -78,6 +78,54 @@ A successful response contains `success: true` and either `id` or `block_id`.
 
 When the bookmark is created, each selected block ID is placed in `relations` as the `to_id` of a `tag` relation. This does not change the selected block's type.
 
+## Save the page as the browser shows it
+
+Heaper Desktop announces this with `capabilities.browser_captures: true` in `GET /api/info`. Older apps do not have it, and the clipper then sends the create request above unchanged.
+
+With the capability, the clipper captures the page when Save is pressed and binds the page as the bookmark's source:
+
+```json
+{
+  "title": "Page title",
+  "source_url": "https://example.com/article",
+  "capture_preset": "none"
+}
+```
+
+(The other create fields are unchanged.) `capture_preset: "none"` tells Heaper that the clipper brings its own capture, so the server does not capture the page again. If the browser could not capture anything, the clipper sends `source_url` without `capture_preset` and Heaper captures the page on its server as before.
+
+Then it sends the capture:
+
+`POST /api/blocks/<block-id>/browser-captures`
+
+```json
+{
+  "command_id": "01KZ61YKQKMJB186VM4DBF8Q6P",
+  "url": "https://example.com/article",
+  "title": "Page title",
+  "captured_at": "2026-12-19T21:33:00.000Z",
+  "html": "<!DOCTYPE html>\n<html>...</html>",
+  "screenshot": "<base64 WebP or PNG>",
+  "screenshot_scope": "full_page",
+  "screenshot_info": { "width": 1000, "height": 4070, "scale": 1, "original_width": 1000, "original_height": 4070, "truncated": false },
+  "favicon": { "url": "https://example.com/favicon.ico", "data": "<base64>" },
+  "client": "web-clipper"
+}
+```
+
+[`fixtures/browser-capture.json`](fixtures/browser-capture.json) is a real body from Chromium. Heaper's server tests decode the same file and refuse unknown fields, so add no fields without changing Heaper first.
+
+- `command_id` is a ULID. Sending the same capture twice adds it once.
+- `screenshot_scope` is `full_page`, `viewport` (stitching failed, so only the visible area), or empty with no screenshot. Images stay within 4096 px wide, 30,000 px tall, 40 megapixels and 16 MiB. `truncated` marks a page longer than 30,000 CSS px.
+- `html` is the serialized DOM, at most 4 MiB; it is left empty when larger. Heaper rebuilds inert HTML and reader text from it and fetches nothing from the site. Pages marked `noarchive` keep only the screenshot.
+- The whole body is at most 32 MiB.
+
+Responses:
+
+- `202` with `success: true, queued: true`: the desktop app keeps the capture and uploads it to the heap's server, retrying until the bookmark has synced. It becomes a new capture of the bookmark; the bookmark's own content is never changed.
+- `409` with `error: "local_heap"`: the heap has no server. The link is saved; the copy is not.
+- `404`: the block does not exist (or the app predates this endpoint).
+
 ## Errors
 
 - `401`: the token is missing or invalid.

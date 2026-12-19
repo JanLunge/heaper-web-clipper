@@ -1,4 +1,6 @@
 import browser from "webextension-polyfill";
+import { browserCapture } from "@/capture/browserCapture";
+import { capturePage, type PageCapture } from "@/capture/pageCapture";
 
 export interface ActivePage {
   tabId: number | null;
@@ -15,6 +17,8 @@ export interface BrowserPlatform {
   setSession<T>(key: string, value: T): Promise<void>;
   removeSession(key: string): Promise<void>;
   closePopup(): void;
+  /** The page as this browser rendered it. Absent where the browser cannot capture. */
+  capturePage?(page: ActivePage): Promise<PageCapture>;
 }
 
 type StorageArea = {
@@ -46,5 +50,9 @@ export const browserPlatform: BrowserPlatform = {
   setSession: <T>(key: string, value: T) => session.set({ [key]: value }),
   removeSession: (key: string) => session.remove(key),
   closePopup: () => window.close(),
+  capturePage(page) {
+    if (page.tabId === null) return Promise.reject(new Error("No tab to capture."));
+    return capturePage(browserCapture, page.tabId, page);
+  },
 };
 

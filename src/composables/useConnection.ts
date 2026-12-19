@@ -1,6 +1,6 @@
 import { ref, shallowRef } from "vue";
 import { ApiError, errorMessage } from "@/api/errors";
-import type { HeaperApi } from "@/api/types";
+import type { ApiInfo, HeaperApi } from "@/api/types";
 import type { ConnectionSettings, ExtensionStorage } from "@/browser/storage";
 
 export type ConnectionState = "booting" | "required" | "connecting" | "ready";
@@ -10,13 +10,14 @@ export function useConnection(storage: ExtensionStorage, createClient: ClientFac
   const state = ref<ConnectionState>("booting");
   const client = shallowRef<HeaperApi | null>(null);
   const error = ref("");
+  const info = shallowRef<ApiInfo | null>(null);
 
   async function useConnectionSettings(connection: ConnectionSettings, remember: boolean) {
     state.value = "connecting";
     error.value = "";
     const nextClient = createClient(connection);
     try {
-      await nextClient.connect();
+      info.value = await nextClient.connect();
       if (remember) await storage.saveConnection(connection);
       client.value = nextClient;
       state.value = "ready";
@@ -52,6 +53,6 @@ export function useConnection(storage: ExtensionStorage, createClient: ClientFac
     state.value = "required";
   }
 
-  return { state, client, error, initialize, connect, disconnect };
+  return { state, client, info, error, initialize, connect, disconnect };
 }
 

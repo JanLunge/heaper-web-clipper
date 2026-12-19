@@ -1,4 +1,4 @@
-import type { ApiInfo, BlockSearchPage, BlockSearchResult, CreateBlockResponse, Heap } from "./types";
+import type { ApiInfo, BlockSearchPage, BlockSearchResult, CreateBlockResponse, Heap, PageCaptureResult } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -10,9 +10,11 @@ function nullableString(value: unknown): string | null {
 
 export function parseInfo(value: unknown): ApiInfo | null {
   if (!isRecord(value) || typeof value.api_contract_version !== "number") return null;
+  const capabilities = isRecord(value.capabilities) ? value.capabilities : {};
   return {
     version: typeof value.version === "string" ? value.version : "unknown",
     apiContractVersion: value.api_contract_version,
+    browserCaptures: capabilities.browser_captures === true,
   };
 }
 
@@ -63,4 +65,8 @@ export function parseCreateBlock(value: unknown): CreateBlockResponse | null {
   if (!isRecord(value) || value.success !== true) return null;
   const id = typeof value.id === "string" ? value.id : value.block_id;
   return typeof id === "string" && id ? { success: true, id } : null;
+}
+
+export function parsePageCaptureQueued(value: unknown): PageCaptureResult | null {
+  return isRecord(value) && value.success === true && value.queued === true ? { queued: true } : null;
 }

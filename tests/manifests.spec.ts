@@ -7,7 +7,7 @@ describe("extension manifests", () => {
     ["Chromium", chromiumManifest],
     ["Firefox", firefoxManifest],
   ])("keeps %s permissions narrow", (_target, manifest) => {
-    expect(manifest.permissions).toEqual(["activeTab", "storage"]);
+    expect(manifest.permissions).toEqual(["activeTab", "scripting", "storage"]);
     expect(manifest.host_permissions).toEqual(["http://127.0.0.1/*"]);
     expect(manifest).not.toHaveProperty("content_scripts");
     expect("background" in manifest).toBe(false);

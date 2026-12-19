@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import type { CreateBlockRequest, HeaperApi } from "@/api/types";
+import type { CreateBlockRequest, HeaperApi, PageCaptureUpload } from "@/api/types";
+import type { PageCapture } from "@/capture/pageCapture";
 import type { BrowserPlatform } from "@/browser/platform";
 import PopupApp from "@/popup/PopupApp.vue";
 
@@ -45,13 +46,41 @@ class PopupPlatform implements BrowserPlatform {
     return Promise.resolve();
   }
   closePopup() {}
+  captures = 0;
+  capture: (() => Promise<PageCapture>) | undefined;
+  capturePage() {
+    this.captures++;
+    return this.capture ? this.capture() : Promise.reject(new Error("no capture"));
+  }
+}
+
+const pageCapture: PageCapture = {
+  url: "https://example.com/notes",
+  title: "Local-first notes (rendered)",
+  captured_at: "2026-12-19T10:00:00.000Z",
+  html: "<!DOCTYPE html><html><body>notes</body></html>",
+  screenshot: "UklGRg==",
+  screenshot_scope: "full_page",
+  screenshot_info: { width: 10, height: 20, scale: 1, original_width: 10, original_height: 20, truncated: false },
+  favicon: null,
+};
+
+async function saveWith(api: PopupApi, platform: PopupPlatform) {
+  const wrapper = mount(PopupApp, { props: { platform, clientFactory: () => api } });
+  await flushPromises();
+  await flushPromises();
+  await wrapper.findAll("button").find((button) => button.text() === "Save bookmark")!.trigger("click");
+  await flushPromises();
+  return wrapper;
 }
 
 class PopupApi implements HeaperApi {
   request: CreateBlockRequest | null = null;
+  uploads: Array<{ blockId: string; capture: PageCaptureUpload }> = [];
+  constructor(private readonly browserCaptures = false) {}
 
   connect() {
-    return Promise.resolve({ version: "test", apiContractVersion: 2 });
+    return Promise.resolve({ version: "test", apiContractVersion: 2, browserCaptures: this.browserCaptures });
   }
   getHeaps() {
     return Promise.resolve([{ id: "heap-1", title: "Research", icon: null, color: null }]);
@@ -68,6 +97,10 @@ class PopupApi implements HeaperApi {
   createBlock(request: CreateBlockRequest) {
     this.request = request;
     return Promise.resolve({ success: true as const, id: "block-1" });
+  }
+  uploadPageCapture(blockId: string, capture: PageCaptureUpload) {
+    this.uploads.push({ blockId, capture });
+    return Promise.resolve({ queued: true as const });
   }
 }
 
@@ -106,5 +139,48 @@ describe("PopupApp", () => {
     expect(JSON.parse(api.request!.content).content[0].content[0].text).toBe(
       "Useful for the architecture notes.",
     );
+    // An app without browser captures gets exactly the old request.
+    expect(api.request).not.toHaveProperty("source_url");
+    expect(api.request).not.toHaveProperty("capture_preset");
+  });
+
+  it("does not capture the page for an app that cannot take it", async () => {
+    const platform = new PopupPlatform();
+    platform.capture = () => Promise.resolve(pageCapture);
+    const api = new PopupApi(false);
+    await saveWith(api, platform);
+    expect(platform.captures).toBe(0);
+    expect(api.uploads).toEqual([]);
+  });
+
+  it("captures the page in the browser and tells Heaper not to capture it again", async () => {
+    const platform = new PopupPlatform();
+    platform.capture = () => Promise.resolve(pageCapture);
+    const api = new PopupApi(true);
+    const wrapper = await saveWith(api, platform);
+
+    expect(wrapper.text()).toContain("Bookmark saved");
+    expect(wrapper.text()).toContain("Saved a copy of the page as you see it.");
+    expect(api.request).toMatchObject({
+      title: "Local-first notes (rendered)",
+      source_url: "https://example.com/notes",
+      capture_preset: "none",
+    });
+    expect(api.uploads).toHaveLength(1);
+    expect(api.uploads[0].blockId).toBe("block-1");
+    expect(api.uploads[0].capture).toMatchObject({ ...pageCapture, client: "web-clipper" });
+    expect(api.uploads[0].capture.command_id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+  });
+
+  it("lets Heaper capture the page on its server when the browser cannot", async () => {
+    const platform = new PopupPlatform();
+    const api = new PopupApi(true);
+    const wrapper = await saveWith(api, platform);
+
+    expect(platform.captures).toBe(1);
+    expect(wrapper.text()).toContain("Bookmark saved");
+    expect(api.request?.source_url).toBe("https://example.com/notes");
+    expect(api.request).not.toHaveProperty("capture_preset");
+    expect(api.uploads).toEqual([]);
   });
 });
