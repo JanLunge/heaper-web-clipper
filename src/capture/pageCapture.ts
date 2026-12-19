@@ -111,7 +111,9 @@ async function captureFullPage(browser: CaptureBrowser, tabId: number, page: Pag
       // Only the part of this tile that the previous tiles did not cover.
       const from = Math.max(target, y);
       const to = Math.min(y + page.viewportHeight, plan.cssHeight);
-      if (to <= from) continue;
+      // A consent dialog or app shell can lock scrolling. The rest of the page
+      // would stay blank, so keep the visible area instead.
+      if (to <= from) throw new Error("The page did not scroll.");
       surface.draw(
         picture,
         0, (from - y) * ratio, picture.width, (to - from) * ratio,

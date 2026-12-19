@@ -19,7 +19,7 @@ const page = (extra: Partial<PageSnapshot> = {}): PageSnapshot => ({
 
 type Draw = number[];
 
-function fakeBrowser(snapshot: PageSnapshot | Error, options: { firefox?: boolean; failVisibleAfter?: number; encodedBytes?: number } = {}) {
+function fakeBrowser(snapshot: PageSnapshot | Error, options: { firefox?: boolean; failVisibleAfter?: number; encodedBytes?: number; scrollLocked?: boolean } = {}) {
   let clock = 0;
   let scroll = 0;
   let visibleShots = 0;
@@ -34,7 +34,7 @@ function fakeBrowser(snapshot: PageSnapshot | Error, options: { firefox?: boolea
     },
     scrollTo: async (_tab, y) => {
       const max = (snapshot as PageSnapshot).pageHeight - (snapshot as PageSnapshot).viewportHeight;
-      scroll = Math.min(y, max);
+      scroll = options.scrollLocked ? 0 : Math.min(y, max);
       log.push(`scroll ${y}`);
       return scroll;
     },
@@ -144,6 +144,15 @@ describe("capturePage", () => {
     expect(fake.log.at(-1)).toBe("restore 0,340");
     expect(result.screenshot_scope).toBe("viewport");
     expect(result.screenshot_info).toMatchObject({ width: 2400, height: 1600 });
+  });
+
+  it("keeps the visible area when the page does not scroll", async () => {
+    // theguardian.com behind its consent dialog: scrolling is locked at the top.
+    const fake = fakeBrowser(page(), { scrollLocked: true });
+    const result = await capturePage(fake.browser, 1, { url: "https://example.com/a", title: "Tab" });
+    expect(result.screenshot_scope).toBe("viewport");
+    expect(result.screenshot_info).toMatchObject({ width: 2400, height: 1600 });
+    expect(fake.log.at(-1)).toBe("restore 0,340");
   });
 
   it("keeps the page without a screenshot when no picture fits", async () => {
