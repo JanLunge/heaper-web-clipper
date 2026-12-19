@@ -17,6 +17,8 @@ export interface PageSnapshot {
   pageWidth: number;
   pageHeight: number;
   viewportWidth: number;
+  /** The viewport without its vertical scrollbar. */
+  clientWidth: number;
   viewportHeight: number;
   devicePixelRatio: number;
   scrollX: number;
@@ -67,11 +69,18 @@ async function encodeWithin(surface: Surface): Promise<string | null> {
   return encoded.bytes <= MAX_SCREENSHOT_BYTES ? encoded.data : null;
 }
 
+/** CSS width of the page in a visible-tab picture, which also shows the scrollbar. */
+function contentWidth(page: PageSnapshot): number {
+  return page.clientWidth > 0 ? Math.min(page.clientWidth, page.viewportWidth) : page.viewportWidth;
+}
+
 async function captureViewport(browser: CaptureBrowser, tabId: number, page: PageSnapshot): Promise<Pick<PageCapture, "screenshot" | "screenshot_scope" | "screenshot_info">> {
   const picture = await browser.captureVisible(tabId);
-  const plan = planScreenshot(page.viewportWidth, page.viewportHeight, picture.width / Math.max(1, page.viewportWidth));
+  const ratio = picture.width / Math.max(1, page.viewportWidth);
+  const width = contentWidth(page);
+  const plan = planScreenshot(width, page.viewportHeight, ratio);
   const surface = browser.surface(plan.info.width, plan.info.height);
-  surface.draw(picture, 0, 0, picture.width, picture.height, 0, 0, plan.info.width, plan.info.height);
+  surface.draw(picture, 0, 0, width * ratio, picture.height, 0, 0, plan.info.width, plan.info.height);
   const data = await encodeWithin(surface);
   if (!data) return { screenshot: "", screenshot_scope: "", screenshot_info: null };
   return { screenshot: data, screenshot_scope: "viewport", screenshot_info: { ...plan.info, truncated: false } };
@@ -92,7 +101,8 @@ async function captureFullPage(browser: CaptureBrowser, tabId: number, page: Pag
   }
 
   // Chromium: scroll and stitch, one tile per viewport, at most two per second.
-  const plan = planScreenshot(page.viewportWidth, page.pageHeight, page.devicePixelRatio);
+  const width = contentWidth(page);
+  const plan = planScreenshot(width, page.pageHeight, page.devicePixelRatio);
   const surface = browser.surface(plan.info.width, plan.info.height);
   let lastShot = previousShot;
   let hidden = false;
@@ -116,7 +126,7 @@ async function captureFullPage(browser: CaptureBrowser, tabId: number, page: Pag
       if (to <= from) throw new Error("The page did not scroll.");
       surface.draw(
         picture,
-        0, (from - y) * ratio, picture.width, (to - from) * ratio,
+        0, (from - y) * ratio, width * ratio, (to - from) * ratio,
         0, Math.round(from * plan.scale), plan.info.width, Math.round((to - from) * plan.scale),
       );
     }

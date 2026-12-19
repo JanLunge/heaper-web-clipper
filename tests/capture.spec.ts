@@ -10,6 +10,7 @@ const page = (extra: Partial<PageSnapshot> = {}): PageSnapshot => ({
   pageWidth: 1200,
   pageHeight: 2000,
   viewportWidth: 1200,
+  clientWidth: 1200,
   viewportHeight: 800,
   devicePixelRatio: 2,
   scrollX: 0,
@@ -136,6 +137,14 @@ describe("capturePage", () => {
     const tiles = fake.draws.slice(1);
     expect(tiles.map((draw) => [draw[5], draw[7]])).toEqual([[0, 1600], [1600, 1600], [3200, 800]]);
     expect(tiles[2][1]).toBe(800);
+  });
+
+  it("leaves the scrollbar out of Chromium tiles", async () => {
+    const fake = fakeBrowser(page({ viewportWidth: 1215, clientWidth: 1200 }));
+    const result = await capturePage(fake.browser, 1, { url: "https://example.com/a", title: "Tab" });
+    expect(result.screenshot_info).toMatchObject({ width: 2400, height: 4000 });
+    // draw args: sx, sy, sw, sh, dx, dy, dw, dh. The source stops before the scrollbar.
+    for (const draw of fake.draws) expect([draw[2], draw[6]]).toEqual([2400, 2400]);
   });
 
   it("falls back to the visible area when stitching fails", async () => {

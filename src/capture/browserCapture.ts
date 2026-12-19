@@ -33,6 +33,7 @@ async function readPageInTab(maxFavicon: number) {
     pageWidth: Math.max(root.scrollWidth, body?.scrollWidth ?? 0, root.clientWidth),
     pageHeight: Math.max(root.scrollHeight, body?.scrollHeight ?? 0, root.clientHeight),
     viewportWidth: window.innerWidth,
+    clientWidth: root.clientWidth,
     viewportHeight: window.innerHeight,
     devicePixelRatio: window.devicePixelRatio || 1,
     scrollX: window.scrollX,
