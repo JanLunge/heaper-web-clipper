@@ -43,6 +43,7 @@ onMounted(connection.initialize);
         :api="connection.client.value"
         :platform="platform"
         :storage="storage"
+        :browser-captures="connection.info.value?.browserCaptures ?? false"
         @disconnect="connection.disconnect"
       />
     </Transition>

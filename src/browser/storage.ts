@@ -66,6 +66,14 @@ function urlHash(url: string): string {
   return (hash >>> 0).toString(16);
 }
 
+/**
+ * Firefox stores values with structured clone, which refuses the reactive
+ * proxies Vue wraps around nested state. Store plain JSON copies instead.
+ */
+function plain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 function draftKey(page: ActivePage): string {
   return `${DRAFT_PREFIX}:${page.tabId ?? "page"}:${urlHash(page.url)}`;
 }
@@ -84,7 +92,7 @@ export class ExtensionStorage {
   }
 
   saveConnection(connection: ConnectionSettings): Promise<void> {
-    return this.platform.setLocal(CONNECTION_KEY, connection);
+    return this.platform.setLocal(CONNECTION_KEY, plain(connection));
   }
 
   clearConnection(): Promise<void> {
@@ -107,7 +115,7 @@ export class ExtensionStorage {
   }
 
   savePreferences(preferences: Preferences): Promise<void> {
-    return this.platform.setLocal(PREFERENCES_KEY, preferences);
+    return this.platform.setLocal(PREFERENCES_KEY, plain(preferences));
   }
 
   async loadDraft(page: ActivePage): Promise<BookmarkDraft | null> {
@@ -131,7 +139,7 @@ export class ExtensionStorage {
   }
 
   saveDraft(page: ActivePage, draft: Omit<BookmarkDraft, "updatedAt">): Promise<void> {
-    return this.platform.setSession(draftKey(page), { ...draft, updatedAt: Date.now() });
+    return this.platform.setSession(draftKey(page), plain({ ...draft, updatedAt: Date.now() }));
   }
 
   clearDraft(page: ActivePage): Promise<void> {

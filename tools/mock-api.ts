@@ -3,6 +3,7 @@ import type { CreateBlockRequest } from "../src/api/types";
 const port = Number(Bun.env.MOCK_API_PORT ?? 19532);
 const token = "dev-token";
 const submissions: Array<CreateBlockRequest & { id: string }> = [];
+const captures: Array<Record<string, unknown>> = [];
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("MOCK_API_PORT must be a port from 1 to 65535");
@@ -73,10 +74,11 @@ Bun.serve({
     if (url.pathname === "/demo") return demoPage();
 
     if (url.pathname === "/__mock/state" && request.method === "GET") {
-      return json({ submissions });
+      return json({ submissions, captures });
     }
     if (url.pathname === "/__mock/reset" && request.method === "POST") {
       submissions.length = 0;
+      captures.length = 0;
       return json({ success: true });
     }
 
@@ -85,7 +87,7 @@ Bun.serve({
     }
 
     if (url.pathname === "/api/info" && request.method === "GET") {
-      return json({ version: "mock", api_contract_version: 2, capabilities: {} });
+      return json({ version: "mock", api_contract_version: 2, capabilities: { browser_captures: true } });
     }
     if (url.pathname === "/api/heaps" && request.method === "GET") return json(heaps);
     if (url.pathname === "/api/search" && request.method === "GET") {
@@ -102,6 +104,22 @@ Bun.serve({
       const id = `mock-block-${submissions.length + 1}`;
       submissions.push({ ...body, id });
       return json({ success: true, id, block_id: id }, 201);
+    }
+    const captureMatch = /^\/api\/blocks\/([^/]+)\/browser-captures$/.exec(url.pathname);
+    if (captureMatch && request.method === "POST") {
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!body || typeof body.command_id !== "string" || typeof body.url !== "string") {
+        return json({ error: "Invalid capture" }, 400);
+      }
+      captures.push({
+        block_id: decodeURIComponent(captureMatch[1]),
+        command_id: body.command_id,
+        url: body.url,
+        html_bytes: typeof body.html === "string" ? body.html.length : 0,
+        screenshot_scope: body.screenshot_scope,
+        screenshot_info: body.screenshot_info,
+      });
+      return json({ success: true, queued: true, command_id: body.command_id }, 202);
     }
     return json({ error: "Not found" }, 404);
   },

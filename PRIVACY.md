@@ -7,12 +7,19 @@ The extension is designed to send one bookmark to the Local API running on the s
 - The active tab title.
 - The active tab HTTP or HTTPS URL.
 
-The extension does not read the browser bookmark collection, selected page text, page contents, cookies, or browsing history. Private-window access is disabled.
-It is planned that the extension will do the extraction of logged in page content when you save it where heaper could otherwise not generate previews for you.
+## Data read after choosing Save
+
+Only with a Heaper Desktop app that supports page captures, and only for the tab being saved:
+
+- A screenshot of the whole page as it is shown, including content you see because you are signed in.
+- The page's HTML as currently shown (the DOM), and its icon. The icon is requested from the site with your browser session.
+
+The page is scrolled to take the screenshot and returned to where it was. The extension does not read the browser bookmark collection, cookies, or browsing history, and never reads a page you did not save. Private-window access is disabled.
 
 ## Data sent after choosing Save
 
 - The page title and URL.
+- The page capture described above, when it was taken. Heaper Desktop keeps it on your computer until it has uploaded it to the server of the chosen heap. Heaps without a server do not receive it.
 - The note written in the popup.
 - The selected heap ID and the block IDs chosen as tags.
 - The Local API token in the authorization header.

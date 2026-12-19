@@ -52,12 +52,20 @@ class MemoryPlatform implements BrowserPlatform {
   closePopup() {
     window.alert("The real popup would close here.");
   }
+
+  async capturePage(page: { url: string; title: string }) {
+    await delay(900);
+    return {
+      url: page.url, title: page.title, captured_at: new Date().toISOString(), html: "<!DOCTYPE html><html></html>",
+      screenshot: "", screenshot_scope: "" as const, screenshot_info: null, favicon: null,
+    };
+  }
 }
 
 class DemoApi implements HeaperApi {
   async connect() {
     await delay(250);
-    return { version: "demo", apiContractVersion: 2 };
+    return { version: "demo", apiContractVersion: 2, browserCaptures: true };
   }
 
   async getHeaps() {
@@ -90,6 +98,11 @@ class DemoApi implements HeaperApi {
   async createBlock(_request: CreateBlockRequest) {
     await delay(650);
     return { success: true as const, id: "demo-block" };
+  }
+
+  async uploadPageCapture() {
+    await delay(400);
+    return { queued: true as const };
   }
 }
 

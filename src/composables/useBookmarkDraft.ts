@@ -4,6 +4,8 @@ import type { BlockSearchResult, HeaperApi, Heap } from "@/api/types";
 import type { ActivePage, BrowserPlatform } from "@/browser/platform";
 import type { ExtensionStorage, Preferences, StoredTagReference } from "@/browser/storage";
 import { buildBookmarkRequest } from "@/domain/bookmark";
+import { ulid } from "@/capture/plan";
+import type { PageCapture } from "@/capture/pageCapture";
 import { effectiveTagIds, reconcileTagIds, toggleTag } from "@/domain/tags";
 
 export type SaveState = "editing" | "saving" | "uncertain" | "failed" | "saved";
@@ -12,6 +14,7 @@ export function useBookmarkDraft(
   api: HeaperApi,
   platform: BrowserPlatform,
   storage: ExtensionStorage,
+  options: { browserCaptures: boolean } = { browserCaptures: false },
 ) {
   const page = ref<ActivePage | null>(null);
   const pageError = ref("");
@@ -30,6 +33,8 @@ export function useBookmarkDraft(
   const saveState = ref<SaveState>("editing");
   const saveError = ref("");
   const savedTitle = ref("");
+  const capturing = ref(false);
+  const captureNotice = ref("");
   const ready = ref(false);
 
   let tagRequest = 0;
@@ -188,18 +193,36 @@ export function useBookmarkDraft(
     if (!page.value || !canSave.value) return;
     saveState.value = "saving";
     saveError.value = "";
+    captureNotice.value = "";
+    const activePage = page.value;
+    // Capture before saving, so the bookmark can tell Heaper not to capture it
+    // again. Without a capture, Heaper captures the page on its server as before.
+    let capture: PageCapture | null = null;
+    if (options.browserCaptures && platform.capturePage) {
+      capturing.value = true;
+      try {
+        capture = await platform.capturePage(activePage);
+      } catch {
+        capture = null;
+      } finally {
+        capturing.value = false;
+      }
+    }
     try {
       const request = buildBookmarkRequest({
-        title: page.value.title,
-        url: page.value.url,
+        title: capture?.title || activePage.title,
+        url: activePage.url,
         note: note.value,
         heapId: selectedHeapId.value,
         tagIds: selectedTagIds.value,
+        bindSource: options.browserCaptures,
+        ownCapture: Boolean(capture),
       });
-      await api.createBlock(request);
+      const created = await api.createBlock(request);
       savedTitle.value = request.title;
+      if (capture) captureNotice.value = await uploadCapture(created.id, capture);
       saveState.value = "saved";
-      await storage.clearDraft(page.value);
+      await storage.clearDraft(activePage);
     } catch (cause) {
       if (cause instanceof ApiError && cause.mayHaveCompleted) {
         saveState.value = "uncertain";
@@ -211,11 +234,24 @@ export function useBookmarkDraft(
     }
   }
 
+  async function uploadCapture(blockId: string, capture: PageCapture): Promise<string> {
+    try {
+      const result = await api.uploadPageCapture(blockId, { ...capture, command_id: ulid(), client: "web-clipper" });
+      if (!result.queued) return "This heap is not on a server, so only the link was saved.";
+      return capture.screenshot_scope === "viewport"
+        ? "Saved a copy of the page with the visible part as its screenshot."
+        : "Saved a copy of the page as you see it.";
+    } catch {
+      return "The link is saved, but the copy of the page could not be handed to Heaper.";
+    }
+  }
+
   async function clipAnother() {
     note.value = "";
     adHocTagIds.value = [];
     excludedDefaultTagIds.value = [];
     saveError.value = "";
+    captureNotice.value = "";
     saveState.value = "editing";
     if (page.value) await storage.clearDraft(page.value);
   }
@@ -266,6 +302,8 @@ export function useBookmarkDraft(
     saveState,
     saveError,
     savedTitle,
+    capturing,
+    captureNotice,
     canSave,
     initialize,
     setHeap,

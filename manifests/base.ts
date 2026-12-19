@@ -12,7 +12,7 @@ export const baseManifest: ExtensionManifest = {
   name: "Heaper Web Clipper",
   version: "0.1.0",
   description: "Save the current page to Heaper",
-  permissions: ["activeTab", "storage"],
+  permissions: ["activeTab", "scripting", "storage"],
   host_permissions: ["http://127.0.0.1/*"],
   incognito: "not_allowed",
   action: {

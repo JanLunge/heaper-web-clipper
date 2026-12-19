@@ -1,11 +1,12 @@
 import { ApiError } from "./errors";
-import type { BlockSearchPage, CreateBlockRequest, CreateBlockResponse, HeaperApi, Heap } from "./types";
+import type { BlockSearchPage, CreateBlockRequest, CreateBlockResponse, HeaperApi, Heap, PageCaptureResult, PageCaptureUpload } from "./types";
 import {
   parseBlockSearchPage,
   parseCreateBlock,
   parseHeaps,
   parseInfo,
   parseLegacyBlockSearchPage,
+  parsePageCaptureQueued,
 } from "./validate";
 
 type FetchLike = typeof fetch;
@@ -29,9 +30,10 @@ export class HeaperClient implements HeaperApi {
     path: string,
     parser: Parser<T>,
     init: RequestInit = {},
+    options: { timeoutMs?: number; conflict?: Parser<T> } = {},
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = window.setTimeout(() => controller.abort(), options.timeoutMs ?? this.timeoutMs);
     const method = init.method ?? "GET";
     const mayHaveCompleted = method !== "GET";
 
@@ -47,6 +49,10 @@ export class HeaperClient implements HeaperApi {
       });
 
       if (response.status === 401) throw new ApiError("unauthorized");
+      if (response.status === 409 && options.conflict) {
+        const answer = options.conflict(await response.json().catch(() => null));
+        if (answer !== null) return answer;
+      }
       if (!response.ok) throw new ApiError("server");
 
       let body: unknown;
@@ -103,5 +109,25 @@ export class HeaperClient implements HeaperApi {
       method: "POST",
       body: JSON.stringify(request),
     });
+  }
+
+  /**
+   * Hands the browser's own capture to Heaper Desktop, which uploads it to the
+   * heap's server as a new capture of the bookmark. The command ID makes a
+   * repeated upload of the same capture harmless.
+   */
+  uploadPageCapture(blockId: string, capture: PageCaptureUpload): Promise<PageCaptureResult> {
+    return this.request(
+      `/blocks/${encodeURIComponent(blockId)}/browser-captures`,
+      parsePageCaptureQueued,
+      { method: "POST", body: JSON.stringify(capture) },
+      {
+        timeoutMs: 60_000,
+        conflict: (body) =>
+          typeof body === "object" && body !== null && (body as { error?: unknown }).error === "local_heap"
+            ? { queued: false, reason: "local-heap" }
+            : null,
+      },
+    );
   }
 }

@@ -15,6 +15,7 @@ describe("HeaperClient connection", () => {
     await expect(client.connect()).resolves.toEqual({
       version: "16.20.0",
       apiContractVersion: 2,
+      browserCaptures: false,
     });
     expect(fetcher.mock.contexts[0]).toBe(globalThis);
   });
@@ -105,5 +106,45 @@ describe("HeaperClient block search", () => {
       kind: "unauthorized",
     });
     expect(fetcher).toHaveBeenCalledOnce();
+  });
+});
+
+describe("HeaperClient page captures", () => {
+  const capture = {
+    command_id: "01KZ61YKQKMJB186VM4DBF8Q6P",
+    url: "https://example.com/a",
+    title: "A",
+    captured_at: "2026-12-19T10:00:00.000Z",
+    html: "<!DOCTYPE html><html></html>",
+    screenshot: "",
+    screenshot_scope: "" as const,
+    screenshot_info: null,
+    favicon: null,
+    client: "web-clipper",
+  };
+
+  it("reads the browser capture capability", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({
+      version: "17.1.0", api_contract_version: 2, capabilities: { browser_captures: true },
+    }));
+    const client = new HeaperClient(19532, "token", fetcher as unknown as typeof fetch);
+    await expect(client.connect()).resolves.toMatchObject({ browserCaptures: true });
+  });
+
+  it("posts the capture to the bookmark and accepts a queued answer", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ success: true, queued: true }, { status: 202 }));
+    const client = new HeaperClient(19532, "token", fetcher as unknown as typeof fetch);
+    await expect(client.uploadPageCapture("block/1", capture)).resolves.toEqual({ queued: true });
+    expect(String(fetcher.mock.calls[0]?.[0])).toBe("http://127.0.0.1:19532/api/blocks/block%2F1/browser-captures");
+    expect(JSON.parse(fetcher.mock.calls[0]?.[1].body)).toEqual(capture);
+  });
+
+  it("reports a heap without a server, and other refusals as errors", async () => {
+    const local = vi.fn().mockResolvedValue(Response.json({ success: false, error: "local_heap" }, { status: 409 }));
+    await expect(new HeaperClient(1, "t", local as unknown as typeof fetch).uploadPageCapture("b", capture))
+      .resolves.toEqual({ queued: false, reason: "local-heap" });
+    const refused = vi.fn().mockResolvedValue(Response.json({ error: "x" }, { status: 409 }));
+    await expect(new HeaperClient(1, "t", refused as unknown as typeof fetch).uploadPageCapture("b", capture))
+      .rejects.toMatchObject({ kind: "server" });
   });
 });

@@ -13,8 +13,14 @@ It requires Heaper Desktop with the Local API enabled.
 - Selected blocks as tag relations.
 - Per-heap default tag preferences in extension storage.
 
-It does not read browser bookmarks, page selections, page contents, cookies, browsing history, or private-window tabs.
-more extractions will come in the future.
+- With a Heaper Desktop app that supports it: a copy of the page exactly as your browser shows it, with your session and sign-ins. That is a full-page screenshot, the page's HTML and its icon. Heaper keeps it as a capture of the bookmark, so pages that block Heaper's server still get a preview and a reader view. With older desktop apps the clipper saves only the link, as before.
+
+It reads the page only when you press Save, and only the tab you saved. It does not read browser bookmarks, cookies, browsing history, or private-window tabs.
+
+### How the full-page screenshot is taken
+
+- Firefox captures the whole page in one shot.
+- Chromium scrolls through the page and stitches the shots, at most two per second (the browser's limit) and up to 30,000 px. Fixed and sticky elements such as headers are hidden after the first shot so they appear once. Your scroll position is restored afterwards. If stitching fails, the visible part is kept.
 
 ## Preview
 
@@ -60,6 +66,6 @@ Set `MOCK_API_PORT` only when testing the mock itself on another port. Packaged 
 bun run check
 ```
 
-The build creates separate Firefox and Chromium directories from the same Vue source. The extension requests only `activeTab`, `storage`, and access to `http://127.0.0.1/*`.
+The build creates separate Firefox and Chromium directories from the same Vue source. The extension requests only `activeTab`, `scripting`, `storage`, and access to `http://127.0.0.1/*`. `scripting` with `activeTab` lets it read the tab you saved, and only that tab, after you click the extension.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [PRIVACY.md](PRIVACY.md), and [contract/local-api-v2.md](contract/local-api-v2.md).

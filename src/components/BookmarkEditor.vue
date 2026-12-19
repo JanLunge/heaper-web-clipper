@@ -12,11 +12,12 @@ const props = defineProps<{
   api: HeaperApi;
   platform: BrowserPlatform;
   storage: ExtensionStorage;
+  browserCaptures?: boolean;
 }>();
 
 const emit = defineEmits<{ disconnect: [] }>();
 
-const editor = useBookmarkDraft(props.api, props.platform, props.storage);
+const editor = useBookmarkDraft(props.api, props.platform, props.storage, { browserCaptures: props.browserCaptures ?? false });
 const showDefaults = ref(false);
 const tagSelector = ref<InstanceType<typeof TagSelector> | null>(null);
 const successHeading = ref<HTMLHeadingElement | null>(null);
@@ -97,6 +98,9 @@ onMounted(editor.initialize);
               :title="selectedHeap?.title"
             >
               Saved to {{ selectedHeap?.title || "Heaper" }}
+            </p>
+            <p v-if="editor.captureNotice.value" class="capture-notice mt-1 text-xs text-[var(--text-muted)]">
+              {{ editor.captureNotice.value }}
             </p>
           </div>
         </main>
@@ -225,7 +229,7 @@ onMounted(editor.initialize);
               @click="editor.save"
             >
               <span v-if="editor.saveState.value === 'saving'" class="spinner" aria-hidden="true"></span>
-              {{ editor.saveState.value === "saving" ? "Saving" : editor.saveState.value === "uncertain" ? "Save again" : "Save bookmark" }}
+              {{ editor.saveState.value === "saving" ? (editor.capturing.value ? "Capturing page" : "Saving") : editor.saveState.value === "uncertain" ? "Save again" : "Save bookmark" }}
             </button>
           </div>
         </footer>

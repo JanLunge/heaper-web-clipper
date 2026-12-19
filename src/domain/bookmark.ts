@@ -6,6 +6,10 @@ export interface BookmarkInput {
   note: string;
   heapId: string;
   tagIds: string[];
+  /** Bind the page as the bookmark's source (apps that capture pages). */
+  bindSource?: boolean;
+  /** The clipper captured the page itself, so Heaper should not capture it again. */
+  ownCapture?: boolean;
 }
 
 interface RichTextNode {
@@ -66,5 +70,7 @@ export function buildBookmarkRequest(input: BookmarkInput): CreateBlockRequest {
     format: "tiptap-json",
     workspace_id: input.heapId,
     relations: [...new Set(input.tagIds)].map((id) => ({ to_id: id, type: "tag" })),
+    ...(input.bindSource ? { source_url: url.href } : {}),
+    ...(input.bindSource && input.ownCapture ? { capture_preset: "none" as const } : {}),
   };
 }
