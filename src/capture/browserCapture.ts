@@ -4,7 +4,7 @@ import { bytesToBase64 } from "./plan";
 
 // Runs inside the page (isolated world). It must be self-contained: the
 // browser serializes the function source into the tab.
-async function readPageInTab(maxFavicon: number) {
+export async function readPageInTab(maxFavicon: number) {
   const doctype = document.doctype ? `<!DOCTYPE ${document.doctype.name}>` : "<!DOCTYPE html>";
   const html = `${doctype}\n${document.documentElement.outerHTML}`;
   let favicon: { url: string; data: string } | null = null;
@@ -15,8 +15,11 @@ async function readPageInTab(maxFavicon: number) {
       const response = await fetch(href.href, { credentials: "include" });
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (response.ok && bytes.length > 0 && bytes.length <= maxFavicon) {
+        // One byte at a time: in Firefox the buffer belongs to the page, and
+        // subarray() on it throws "Permission denied to access property
+        // constructor", which silently dropped every favicon. At most 256 KiB.
         let binary = "";
-        for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+        for (let index = 0; index < bytes.length; index++) binary += String.fromCharCode(bytes[index]);
         favicon = { url: href.href, data: btoa(binary) };
       }
     }
