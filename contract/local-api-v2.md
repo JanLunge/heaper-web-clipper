@@ -94,6 +94,16 @@ With the capability, the clipper captures the page when Save is pressed and bind
 
 (The other create fields are unchanged.) `capture_preset: "none"` tells Heaper that the clipper brings its own capture, so the server does not capture the page again. If the browser could not capture anything, the clipper sends `source_url` without `capture_preset` and Heaper captures the page on its server as before.
 
+If the heap already has a bookmark for the same page (same URL, an ordinary `#anchor` ignored), newer Heaper Desktop apps reuse it: they add the requested tags, leave its document as it is and answer with that block's ID and `existing: true`. The capture below then becomes a new capture of that bookmark. The clipper adds a non-empty note at the end of the existing document:
+
+`PATCH /api/blocks/<block-id>/document`
+
+```json
+{ "mode": "append", "content": "First line\nSecond line", "format": "plain" }
+```
+
+Each line becomes a paragraph. The answer contains `success: true`.
+
 Then it sends the capture:
 
 `POST /api/blocks/<block-id>/browser-captures`

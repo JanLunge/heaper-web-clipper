@@ -220,7 +220,16 @@ export function useBookmarkDraft(
       });
       const created = await api.createBlock(request);
       savedTitle.value = request.title;
-      if (capture) captureNotice.value = await uploadCapture(created.id, capture);
+      // Heaper reuses the bookmark of a page saved before. Its document stays
+      // as it is, so the note is added at its end.
+      const notices: string[] = [];
+      if (created.existing) {
+        notices.push("This page was already in Heaper, so its bookmark was updated.");
+        const text = note.value.replace(/\r\n?/g, "\n").trim();
+        if (text) await api.appendNote(created.id, text).catch(() => notices.push("The note could not be added to it."));
+      }
+      if (capture) notices.push(await uploadCapture(created.id, capture));
+      captureNotice.value = notices.join(" ");
       saveState.value = "saved";
       await storage.clearDraft(activePage);
     } catch (cause) {

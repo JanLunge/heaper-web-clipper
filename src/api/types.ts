@@ -45,6 +45,8 @@ export interface CreateBlockRequest {
 export interface CreateBlockResponse {
   success: true;
   id: string;
+  /** Heaper already had a bookmark for this page and reused it. */
+  existing?: boolean;
 }
 
 export interface HeaperApi {
@@ -53,6 +55,8 @@ export interface HeaperApi {
   searchBlocks(heapId: string, query: string): Promise<BlockSearchPage>;
   createBlock(request: CreateBlockRequest): Promise<CreateBlockResponse>;
   uploadPageCapture(blockId: string, capture: PageCaptureUpload): Promise<PageCaptureResult>;
+  /** Adds the note's lines as paragraphs at the end of an existing block. */
+  appendNote(blockId: string, note: string): Promise<void>;
 }
 
 /** The body of POST /api/blocks/:id/browser-captures. */

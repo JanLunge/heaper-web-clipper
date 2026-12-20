@@ -148,3 +148,22 @@ describe("HeaperClient page captures", () => {
       .rejects.toMatchObject({ kind: "server" });
   });
 });
+
+describe("HeaperClient saving a page again", () => {
+  it("reads that Heaper reused the bookmark", async () => {
+    const reused = vi.fn().mockResolvedValue(Response.json({ success: true, block_id: "b1", id: "b1", existing: true }));
+    await expect(new HeaperClient(1, "t", reused as unknown as typeof fetch).createBlock({ title: "A", content: "", format: "tiptap-json", workspace_id: "h", relations: [] }))
+      .resolves.toEqual({ success: true, id: "b1", existing: true });
+    const created = vi.fn().mockResolvedValue(Response.json({ success: true, id: "b2" }, { status: 201 }));
+    await expect(new HeaperClient(1, "t", created as unknown as typeof fetch).createBlock({ title: "A", content: "", format: "tiptap-json", workspace_id: "h", relations: [] }))
+      .resolves.toEqual({ success: true, id: "b2" });
+  });
+
+  it("appends the note as plain lines", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ success: true, block_id: "b1" }));
+    await new HeaperClient(19532, "t", fetcher as unknown as typeof fetch).appendNote("b/1", "first\nsecond");
+    expect(String(fetcher.mock.calls[0]?.[0])).toBe("http://127.0.0.1:19532/api/blocks/b%2F1/document");
+    expect(fetcher.mock.calls[0]?.[1].method).toBe("PATCH");
+    expect(JSON.parse(fetcher.mock.calls[0]?.[1].body)).toEqual({ mode: "append", content: "first\nsecond", format: "plain" });
+  });
+});
