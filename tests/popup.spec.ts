@@ -77,6 +77,8 @@ async function saveWith(api: PopupApi, platform: PopupPlatform) {
 class PopupApi implements HeaperApi {
   request: CreateBlockRequest | null = null;
   uploads: Array<{ blockId: string; capture: PageCaptureUpload }> = [];
+  notes: Array<{ blockId: string; note: string }> = [];
+  existing = false;
   constructor(private readonly browserCaptures = false) {}
 
   connect() {
@@ -96,7 +98,11 @@ class PopupApi implements HeaperApi {
   }
   createBlock(request: CreateBlockRequest) {
     this.request = request;
-    return Promise.resolve({ success: true as const, id: "block-1" });
+    return Promise.resolve(this.existing ? { success: true as const, id: "block-old", existing: true } : { success: true as const, id: "block-1" });
+  }
+  appendNote(blockId: string, note: string) {
+    this.notes.push({ blockId, note });
+    return Promise.resolve();
   }
   uploadPageCapture(blockId: string, capture: PageCaptureUpload) {
     this.uploads.push({ blockId, capture });
@@ -182,5 +188,34 @@ describe("PopupApp", () => {
     expect(api.request?.source_url).toBe("https://example.com/notes");
     expect(api.request).not.toHaveProperty("capture_preset");
     expect(api.uploads).toEqual([]);
+  });
+
+  it("adds a new capture and the note to the bookmark Heaper already has for the page", async () => {
+    const platform = new PopupPlatform();
+    platform.capture = () => Promise.resolve(pageCapture);
+    const api = new PopupApi(true);
+    api.existing = true;
+    const wrapper = mount(PopupApp, { props: { platform, clientFactory: () => api } });
+    await flushPromises();
+    await flushPromises();
+    await wrapper.get("textarea").setValue("Read again\r\nfor the review");
+    await wrapper.findAll("button").find((button) => button.text() === "Save bookmark")!.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Bookmark saved");
+    expect(wrapper.text()).toContain("This page was already in Heaper, so its bookmark was updated.");
+    expect(wrapper.text()).toContain("Saved a copy of the page as you see it.");
+    expect(api.notes).toEqual([{ blockId: "block-old", note: "Read again\nfor the review" }]);
+    expect(api.uploads.map((upload) => upload.blockId)).toEqual(["block-old"]);
+  });
+
+  it("does not touch the existing bookmark's document without a note", async () => {
+    const platform = new PopupPlatform();
+    platform.capture = () => Promise.resolve(pageCapture);
+    const api = new PopupApi(true);
+    api.existing = true;
+    await saveWith(api, platform);
+    expect(api.notes).toEqual([]);
+    expect(api.uploads).toHaveLength(1);
   });
 });

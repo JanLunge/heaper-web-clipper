@@ -1,13 +1,6 @@
 import { ApiError } from "./errors";
 import type { BlockSearchPage, CreateBlockRequest, CreateBlockResponse, HeaperApi, Heap, PageCaptureResult, PageCaptureUpload } from "./types";
-import {
-  parseBlockSearchPage,
-  parseCreateBlock,
-  parseHeaps,
-  parseInfo,
-  parseLegacyBlockSearchPage,
-  parsePageCaptureQueued,
-} from "./validate";
+import { parseBlockSearchPage, parseCreateBlock, parseHeaps, parseInfo, parseLegacyBlockSearchPage, parsePageCaptureQueued, parseSuccess } from "./validate";
 
 type FetchLike = typeof fetch;
 type Parser<T> = (value: unknown) => T | null;
@@ -108,6 +101,13 @@ export class HeaperClient implements HeaperApi {
     return this.request("/blocks", parseCreateBlock, {
       method: "POST",
       body: JSON.stringify(request),
+    });
+  }
+
+  async appendNote(blockId: string, note: string): Promise<void> {
+    await this.request(`/blocks/${encodeURIComponent(blockId)}/document`, parseSuccess, {
+      method: "PATCH",
+      body: JSON.stringify({ mode: "append", content: note, format: "plain" }),
     });
   }
 

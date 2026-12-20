@@ -104,6 +104,10 @@ class DemoApi implements HeaperApi {
     await delay(400);
     return { queued: true as const };
   }
+
+  async appendNote() {
+    await delay(100);
+  }
 }
 
 function delay(milliseconds: number) {

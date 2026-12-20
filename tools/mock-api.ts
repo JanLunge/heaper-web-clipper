@@ -4,6 +4,7 @@ const port = Number(Bun.env.MOCK_API_PORT ?? 19532);
 const token = "dev-token";
 const submissions: Array<CreateBlockRequest & { id: string }> = [];
 const captures: Array<Record<string, unknown>> = [];
+const notes: Array<{ block_id: string; note: string }> = [];
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("MOCK_API_PORT must be a port from 1 to 65535");
@@ -74,11 +75,12 @@ Bun.serve({
     if (url.pathname === "/demo") return demoPage();
 
     if (url.pathname === "/__mock/state" && request.method === "GET") {
-      return json({ submissions, captures });
+      return json({ submissions, captures, notes });
     }
     if (url.pathname === "/__mock/reset" && request.method === "POST") {
       submissions.length = 0;
       captures.length = 0;
+      notes.length = 0;
       return json({ success: true });
     }
 
@@ -101,9 +103,21 @@ Bun.serve({
     if (url.pathname === "/api/blocks" && request.method === "POST") {
       const body: unknown = await request.json().catch(() => null);
       if (!validCreateRequest(body)) return json({ error: "Invalid create request" }, 400);
+      // Like Heaper Desktop, the same page in the same heap reuses its bookmark.
+      const page = (value: unknown) => typeof value === "string" ? value.replace(/#(?![/!]).*$/, "") : undefined;
+      const existing = page(body.source_url) && submissions.find((entry) =>
+        entry.workspace_id === body.workspace_id && page(entry.source_url) === page(body.source_url));
+      if (existing) return json({ success: true, id: existing.id, block_id: existing.id, existing: true });
       const id = `mock-block-${submissions.length + 1}`;
       submissions.push({ ...body, id });
       return json({ success: true, id, block_id: id }, 201);
+    }
+    const documentMatch = /^\/api\/blocks\/([^/]+)\/document$/.exec(url.pathname);
+    if (documentMatch && request.method === "PATCH") {
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!body || body.mode !== "append" || typeof body.content !== "string") return json({ error: "Invalid document edit" }, 400);
+      notes.push({ block_id: decodeURIComponent(documentMatch[1]), note: body.content });
+      return json({ success: true, block_id: decodeURIComponent(documentMatch[1]) });
     }
     const captureMatch = /^\/api\/blocks\/([^/]+)\/browser-captures$/.exec(url.pathname);
     if (captureMatch && request.method === "POST") {

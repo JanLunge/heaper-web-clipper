@@ -64,7 +64,12 @@ export function parseLegacyBlockSearchPage(value: unknown): BlockSearchPage | nu
 export function parseCreateBlock(value: unknown): CreateBlockResponse | null {
   if (!isRecord(value) || value.success !== true) return null;
   const id = typeof value.id === "string" ? value.id : value.block_id;
-  return typeof id === "string" && id ? { success: true, id } : null;
+  if (typeof id !== "string" || !id) return null;
+  return value.existing === true ? { success: true, id, existing: true } : { success: true, id };
+}
+
+export function parseSuccess(value: unknown): true | null {
+  return isRecord(value) && value.success === true ? true : null;
 }
 
 export function parsePageCaptureQueued(value: unknown): PageCaptureResult | null {
