@@ -3,7 +3,7 @@ import { ApiError, errorMessage } from "@/api/errors";
 import type { BlockSearchResult, HeaperApi, Heap } from "@/api/types";
 import type { ActivePage, BrowserPlatform } from "@/browser/platform";
 import type { ExtensionStorage, Preferences, StoredTagReference } from "@/browser/storage";
-import { buildBookmarkRequest } from "@/domain/bookmark";
+import { buildBookmarkRequest, pageCanBeCopied } from "@/domain/bookmark";
 import { ulid } from "@/capture/plan";
 import type { PageCapture } from "@/capture/pageCapture";
 import { effectiveTagIds, reconcileTagIds, toggleTag } from "@/domain/tags";
@@ -198,7 +198,10 @@ export function useBookmarkDraft(
     // Capture before saving, so the bookmark can tell Heaper not to capture it
     // again. Without a capture, Heaper captures the page on its server as before.
     let capture: PageCapture | null = null;
-    if (options.browserCaptures && platform.capturePage) {
+    // Heaper refuses copies of some pages (such as ones on a non-standard
+    // port). Those keep only the link, and Heaper does not try to capture them.
+    const copyable = pageCanBeCopied(activePage.url);
+    if (options.browserCaptures && copyable && platform.capturePage) {
       capturing.value = true;
       try {
         capture = await platform.capturePage(activePage);
@@ -217,10 +220,12 @@ export function useBookmarkDraft(
         tagIds: selectedTagIds.value,
         bindSource: options.browserCaptures,
         ownCapture: Boolean(capture),
+        linkOnly: options.browserCaptures && !copyable,
       });
       const created = await api.createBlock(request);
       savedTitle.value = request.title;
       if (capture) captureNotice.value = await uploadCapture(created.id, capture);
+      else if (options.browserCaptures && !copyable) captureNotice.value = "Heaper keeps copies only of pages on standard ports, so only the link was saved.";
       saveState.value = "saved";
       await storage.clearDraft(activePage);
     } catch (cause) {

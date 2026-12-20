@@ -92,7 +92,7 @@ With the capability, the clipper captures the page when Save is pressed and bind
 }
 ```
 
-(The other create fields are unchanged.) `capture_preset: "none"` tells Heaper that the clipper brings its own capture, so the server does not capture the page again. If the browser could not capture anything, the clipper sends `source_url` without `capture_preset` and Heaper captures the page on its server as before.
+(The other create fields are unchanged.) `capture_preset: "none"` tells Heaper that the clipper brings its own capture, so the server does not capture the page again. If the browser could not capture anything, the clipper sends `source_url` without `capture_preset` and Heaper captures the page on its server as before. Heaper accepts copies only of pages on standard ports (none, 80 or 443) with a host, no credentials and at most 4096 characters; for any other page the clipper captures nothing and sends `capture_preset: "none"`, so only the link is saved. `fixtures/capture-urls.json` lists the cases both sides test.
 
 Then it sends the capture:
 

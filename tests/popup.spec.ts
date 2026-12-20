@@ -20,8 +20,9 @@ class PopupPlatform implements BrowserPlatform {
   ]);
   private session = new Map<string, unknown>();
 
+  url = "https://example.com/notes";
   getActivePage() {
-    return Promise.resolve({ tabId: 9, title: "Local-first notes", url: "https://example.com/notes" });
+    return Promise.resolve({ tabId: 9, title: "Local-first notes", url: this.url });
   }
   getLocal<T>(key: string) {
     return Promise.resolve(this.local.get(key) as T | undefined);
@@ -182,5 +183,21 @@ describe("PopupApp", () => {
     expect(api.request?.source_url).toBe("https://example.com/notes");
     expect(api.request).not.toHaveProperty("capture_preset");
     expect(api.uploads).toEqual([]);
+  });
+
+  it("saves only the link for a page on a non-standard port, which Heaper would refuse to copy", async () => {
+    const platform = new PopupPlatform();
+    platform.url = "http://intranet.example:8080/wiki";
+    platform.capture = () => Promise.resolve(pageCapture);
+    const api = new PopupApi(true);
+    const wrapper = await saveWith(api, platform);
+
+    expect(platform.captures).toBe(0);
+    expect(api.uploads).toEqual([]);
+    // Bound as the source, but Heaper does not try a server capture either.
+    expect(api.request).toMatchObject({ source_url: "http://intranet.example:8080/wiki", capture_preset: "none" });
+    expect(wrapper.text()).toContain("Bookmark saved");
+    expect(wrapper.text()).toContain("only the link was saved");
+    expect(wrapper.text()).not.toContain("Saved a copy");
   });
 });

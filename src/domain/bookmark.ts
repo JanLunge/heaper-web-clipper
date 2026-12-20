@@ -10,6 +10,8 @@ export interface BookmarkInput {
   bindSource?: boolean;
   /** The clipper captured the page itself, so Heaper should not capture it again. */
   ownCapture?: boolean;
+  /** Heaper cannot copy this page, so it should keep only the link. */
+  linkOnly?: boolean;
 }
 
 interface RichTextNode {
@@ -30,6 +32,26 @@ function pageUrl(value: string): URL {
     throw new Error("Only HTTP and HTTPS pages can be saved.");
   }
   return url;
+}
+
+/**
+ * Whether Heaper keeps a copy of this page. It mirrors the server's rule for
+ * capture URLs (normalizeBookmarkURL in Heaper's backend): at most 4096
+ * characters, a host, no embedded credentials and a standard port. The server
+ * refuses any other capture, so the clipper saves only the link for it.
+ */
+export function pageCanBeCopied(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (url.href.length > 4096 || !url.hostname || url.username || url.password) return false;
+  // URL drops a port that is the scheme's default; Go keeps it, and accepts 80
+  // and 443 with either scheme.
+  return url.port === "" || url.port === "80" || url.port === "443";
 }
 
 function noteParagraphs(note: string): RichTextNode[] {
@@ -71,6 +93,6 @@ export function buildBookmarkRequest(input: BookmarkInput): CreateBlockRequest {
     workspace_id: input.heapId,
     relations: [...new Set(input.tagIds)].map((id) => ({ to_id: id, type: "tag" })),
     ...(input.bindSource ? { source_url: url.href } : {}),
-    ...(input.bindSource && input.ownCapture ? { capture_preset: "none" as const } : {}),
+    ...(input.bindSource && (input.ownCapture || input.linkOnly) ? { capture_preset: "none" as const } : {}),
   };
 }
