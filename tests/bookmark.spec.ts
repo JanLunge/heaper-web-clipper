@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildBookmarkRequest } from "@/domain/bookmark";
+import { buildBookmarkRequest, pageCanBeCopied } from "@/domain/bookmark";
+import captureUrls from "../contract/fixtures/capture-urls.json";
 
 describe("buildBookmarkRequest", () => {
   it("creates a linked source paragraph and deduplicated tag relations", () => {
@@ -80,3 +81,15 @@ describe("buildBookmarkRequest", () => {
   });
 });
 
+
+describe("pageCanBeCopied", () => {
+  // Heaper's backend tests the same cases against normalizeBookmarkURL.
+  it.each(captureUrls.cases.map((entry) => [entry.url.slice(0, 60), entry.url, entry.copyable] as const))("%s", (_label, url, copyable) => {
+    expect(pageCanBeCopied(url)).toBe(copyable);
+  });
+
+  it("refuses what is not a web page", () => {
+    expect(pageCanBeCopied("file:///etc/hosts")).toBe(false);
+    expect(pageCanBeCopied("not a url")).toBe(false);
+  });
+});
